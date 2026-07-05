@@ -25,14 +25,44 @@ def download(query: str):
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.download([query])
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python music.py <URL or search term>")
-        print('Example: python music.py "Bohemian Rhapsody Queen"')
-        sys.exit(1)
+def download_many(queries: list[str]):
+    total = len(queries)
+    failed = []
+    for i, query in enumerate(queries, start=1):
+        print(f"\n[{i}/{total}] Downloading: {query}")
+        try:
+            download(query)
+        except Exception as e:
+            print(f"FAILED: {query} ({e})")
+            failed.append(query)
 
-    query = " ".join(sys.argv[1:])
-    print(f"Downloading: {query}")
-    print(f"Saving to: {DOWNLOAD_DIR}")
-    download(query)
-    print("Done!")
+    print(f"\nDone! {total - len(failed)}/{total} succeeded.")
+    if failed:
+        print("Failed:")
+        for query in failed:
+            print(f"  - {query}")
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] in ("-f", "--file"):
+        with open(sys.argv[2], encoding="utf-8") as f:
+            queries = [line.strip() for line in f if line.strip()]
+        print(f"Saving to: {DOWNLOAD_DIR}")
+        download_many(queries)
+    elif len(sys.argv) < 2:
+        if not sys.stdin.isatty():
+            queries = [line.strip() for line in sys.stdin if line.strip()]
+            if not queries:
+                print("No songs provided on stdin.")
+                sys.exit(1)
+            print(f"Saving to: {DOWNLOAD_DIR}")
+            download_many(queries)
+        else:
+            print("Usage:")
+            print('  python music.py <URL or search term>')
+            print('  python music.py -f songs.txt          # one song per line')
+            print('  python music.py < songs.txt            # pipe list via stdin')
+            sys.exit(1)
+    else:
+        query = " ".join(sys.argv[1:])
+        print(f"Saving to: {DOWNLOAD_DIR}")
+        download_many([query])
